@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:qcf_quran/qcf_quran.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/widgets/glass_card.dart';
@@ -130,7 +131,7 @@ class _QuranScreenState extends State<QuranScreen> {
                         if (i == 0) {
                           return InkWell(
                             borderRadius: BorderRadius.circular(16),
-                            onTap: () => context.push('/quran/${lastReadSurah.number}', extra: lastReadSurah),
+                            onTap: () => context.push('/quran/mushaf', extra: getPageNumber(lastReadSurah.number, lastRead.$2)),
                             child: Container(
                               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
                               decoration: BoxDecoration(
@@ -167,7 +168,7 @@ class _QuranScreenState extends State<QuranScreen> {
                       return GlassCard(
                         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
                         child: InkWell(
-                          onTap: () => context.push('/quran/${s.number}', extra: s),
+                          onTap: () => context.push('/quran/mushaf', extra: getPageNumber(s.number, 1)),
                           child: Row(
                             children: [
                               Container(

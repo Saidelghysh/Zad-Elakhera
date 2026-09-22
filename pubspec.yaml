@@ -30,6 +30,7 @@ dependencies:
   just_audio: ^0.9.42
   flutter_compass: ^0.8.1
   url_launcher: ^6.3.1
+  qcf_quran: ^0.0.5
   flutter_local_notifications: ^18.0.1
   timezone: ^0.9.4
 

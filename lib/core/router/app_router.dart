@@ -9,6 +9,7 @@ import '../../features/dua_walidi/dua_walidi_screen.dart';
 import '../../features/settings/settings_screen.dart';
 import '../../features/quran/quran_screen.dart';
 import '../../features/quran/surah_detail_screen.dart';
+import '../../features/quran/mushaf_page_screen.dart';
 import '../../features/quran/models/surah_model.dart';
 import '../../features/recitations/recitations_screen.dart';
 import '../../features/recitations/reciter_surahs_screen.dart';
@@ -36,8 +37,15 @@ final GoRouter appRouter = GoRouter(
     GoRoute(path: '/dua-walidi', builder: (context, state) => const DuaWalidiScreen()),
     GoRoute(path: '/settings', builder: (context, state) => const SettingsScreen()),
 
-    // القرآن الكريم — نص عثماني حقيقي عبر Al Quran Cloud API، مع تخزين محلي للقراءة بدون إنترنت.
+    // القرآن الكريم — صفحات مصحف حقيقية (٦٠٤ صفحة) بدون إنترنت عبر qcf_quran.
     GoRoute(path: '/quran', builder: (context, state) => const QuranScreen()),
+    GoRoute(
+      path: '/quran/mushaf',
+      builder: (context, state) {
+        final page = state.extra as int? ?? 1;
+        return MushafPageScreen(initialPage: page);
+      },
+    ),
     GoRoute(
       path: '/quran/:number',
       builder: (context, state) {
