@@ -16,6 +16,7 @@ class _MushafPageScreenState extends State<MushafPageScreen> {
   static const Color _ink = Color(0xFF30291F);
   static const Color _ornament = Color(0xFF987743);
   late int _currentPage;
+  int _pageViewKey = 0;
 
   @override
   void initState() {
@@ -62,7 +63,10 @@ class _MushafPageScreenState extends State<MushafPageScreen> {
             onPressed: () {
               final page = int.tryParse(controller.text);
               if (page != null && page >= 1 && page <= 604) {
-                setState(() => _currentPage = page);
+                setState(() {
+                  _currentPage = page;
+                  _pageViewKey++;
+                });
               }
               Navigator.pop(ctx);
             },
@@ -127,6 +131,7 @@ class _MushafPageScreenState extends State<MushafPageScreen> {
               iconTheme: const IconThemeData(color: _ornament),
             ),
             child: PageviewQuran(
+              key: ValueKey(_pageViewKey),
               initialPageNumber: _currentPage,
               onPageChanged: (page) => setState(() => _currentPage = page),
               theme: const QcfThemeData(
