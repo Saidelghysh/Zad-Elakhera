@@ -88,8 +88,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     try {
       final location = await LocationService.getCurrentLocation();
       final times = PrayerTimesCalculationService.calculate(location);
-      final result = await NotificationService.scheduleForToday(
-        times,
+      final result = await NotificationService.scheduleForUpcomingDays(
+        location,
         reminderMinutes: _reminderMinutes,
         adhanVoiceId: _adhanVoiceId,
       );
@@ -108,7 +108,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم جدولة ${result.scheduledCount} إشعار لليوم بنجاح ✅')),
+          SnackBar(content: Text('تم جدولة ${result.scheduledCount} تنبيهًا للأيام القادمة بنجاح ✅')),
         );
       }
     } catch (e) {
