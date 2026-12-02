@@ -359,7 +359,7 @@ class NotificationService {
     required bool useExact,
   }) async {
     try {
-      final channelId = adhanVoiceId != null ? 'prayer_azan_channel_$adhanVoiceId' : 'prayer_reminder_channel';
+      final channelId = adhanVoiceId != null ? 'prayer_azan_channel_${adhanVoiceId}_default_v2' : 'prayer_reminder_channel';
       final channelName = adhanVoiceId != null ? 'أذان الصلاة' : 'تذكير قبل الصلاة';
 
       final androidDetails = AndroidNotificationDetails(
