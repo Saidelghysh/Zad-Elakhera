@@ -85,7 +85,7 @@ jobs:
               </receiver>
           '''
           if 'ScheduledNotificationBootReceiver' not in s:
-              s = s.replace('</application>', receivers + '\\n    </application>')
+              s = s.replace('</application>', receivers + '\n    </application>')
           p.write_text(s)
           PY
 
