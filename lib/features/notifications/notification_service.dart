@@ -1,7 +1,10 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:geolocator/geolocator.dart';
 import '../prayer_times/models/prayer_time_model.dart';
+import '../prayer_times/services/location_service.dart';
+import '../prayer_times/services/prayer_times_service.dart';
 
 /// نتيجة عملية الجدولة — تفاصيل حقيقية بدل نجاح/فشل صامت، عشان تقدر تعرف
 /// بالضبط وش صار (كم إشعار انجدول، وهل الإذن ممنوح، وآخر خطأ لو صار).
@@ -143,6 +146,36 @@ class NotificationService {
     );
   }
 
+  /// يجدد التنبيهات عند فتح التطبيق، لكن فقط إذا كانت الأذونات ممنوحة
+  /// مسبقًا؛ لا يعرض نوافذ طلب أذونات مفاجئة أثناء شاشة البداية.
+  static Future<void> refreshIfAlreadyAllowed({
+    required String adhanVoiceId,
+    required int reminderMinutes,
+  }) async {
+    try {
+      if (!await init()) return;
+      final androidPlugin =
+          _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (await androidPlugin?.areNotificationsEnabled() != true) return;
+
+      final locationPermission = await Geolocator.checkPermission();
+      if (locationPermission != LocationPermission.whileInUse &&
+          locationPermission != LocationPermission.always) {
+        return;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+
+      final location = await LocationService.getCurrentLocation();
+      await scheduleForUpcomingDays(
+        location,
+        reminderMinutes: reminderMinutes,
+        adhanVoiceId: adhanVoiceId,
+      );
+    } catch (_) {
+      // تحديث التنبيهات ميزة خلفية؛ لا نمنع فتح التطبيق عند تعذرها.
+    }
+  }
+
   /// يجدول إشعارات اليوم الحالي، ويعيد نتيجة حقيقية (كم إشعار انجدول فعلًا).
   static Future<ScheduleResult> scheduleForToday(
     DailyPrayerTimes times, {
@@ -221,6 +254,101 @@ class NotificationService {
     return ScheduleResult(scheduledCount: scheduled, permissionGranted: true, lastError: lastError ?? note);
   }
 
+  /// يجدول أوقات الصلاة والتنبيهات المسبقة للأيام السبعة القادمة.
+  /// هذا يمنع انتهاء جميع التنبيهات بعد منتصف الليل، ويجعل النظام يحتفظ
+  /// بمجموعة إشعارات مستقبلية يمكن استعادتها بعد إعادة تشغيل الهاتف.
+  static Future<ScheduleResult> scheduleForUpcomingDays(
+    AppLocation location, {
+    required int reminderMinutes,
+    required String adhanVoiceId,
+    int days = 7,
+  }) async {
+    final initOk = await init();
+    if (!initOk) {
+      return const ScheduleResult(
+        scheduledCount: 0,
+        permissionGranted: false,
+        lastError: 'تعذّرت تهيئة نظام الإشعارات على هذا الجهاز.',
+      );
+    }
+
+    final granted = await requestPermission();
+    if (!granted) {
+      return const ScheduleResult(
+        scheduledCount: 0,
+        permissionGranted: false,
+        lastError: 'إذن الإشعارات مرفوض. فعّله من إعدادات الجهاز → التطبيقات → زاد الآخرة → الإشعارات.',
+      );
+    }
+
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {
+      // نتابع، وسيظهر أي فشل فعلي في نتيجة الجدولة.
+    }
+
+    var hasExact = await _hasExactAlarmPermission();
+    if (!hasExact) {
+      await requestExactAlarmPermission();
+      hasExact = await _hasExactAlarmPermission();
+    }
+
+    final now = DateTime.now();
+    int scheduled = 0;
+    int id = 10000;
+    String? lastError;
+
+    for (var day = 0; day < days; day++) {
+      final date = DateTime(now.year, now.month, now.day + day);
+      final times = PrayerTimesCalculationService.calculate(location, forDate: date);
+      final entries = times.asList().where((entry) => entry.name != 'الشروق');
+
+      for (final entry in entries) {
+        if (entry.time.isAfter(now)) {
+          final error = await _scheduleOne(
+            id: id++,
+            title: 'حان الآن وقت صلاة ${entry.name}',
+            body: 'زاد الآخرة — صلِّ في وقتها 🕌',
+            time: entry.time,
+            adhanVoiceId: adhanVoiceId,
+            useExact: hasExact,
+          );
+          if (error == null) {
+            scheduled++;
+          } else {
+            lastError = error;
+          }
+        }
+
+        final reminderTime = entry.time.subtract(Duration(minutes: reminderMinutes));
+        if (reminderTime.isAfter(now)) {
+          final error = await _scheduleOne(
+            id: id++,
+            title: 'اقتربت صلاة ${entry.name}',
+            body: 'باقي $reminderMinutes دقائق على أذان ${entry.name}',
+            time: reminderTime,
+            adhanVoiceId: null,
+            useExact: hasExact,
+          );
+          if (error == null) {
+            scheduled++;
+          } else {
+            lastError = error;
+          }
+        }
+      }
+    }
+
+    final note = hasExact
+        ? null
+        : 'إذن التنبيهات الدقيقة غير ممنوح؛ قد تتأخر بعض الإشعارات حسب إعدادات توفير الطاقة.';
+    return ScheduleResult(
+      scheduledCount: scheduled,
+      permissionGranted: true,
+      lastError: lastError ?? note,
+    );
+  }
+
   /// يجدول إشعار واحد، ويعيد null عند النجاح أو رسالة الخطأ عند الفشل.
   static Future<String?> _scheduleOne({
     required int id,
@@ -231,7 +359,7 @@ class NotificationService {
     required bool useExact,
   }) async {
     try {
-      final channelId = adhanVoiceId != null ? 'prayer_azan_channel_$adhanVoiceId' : 'prayer_reminder_channel';
+      final channelId = adhanVoiceId != null ? 'prayer_azan_channel_${adhanVoiceId}_default_v2' : 'prayer_reminder_channel';
       final channelName = adhanVoiceId != null ? 'أذان الصلاة' : 'تذكير قبل الصلاة';
 
       final androidDetails = AndroidNotificationDetails(
@@ -240,7 +368,9 @@ class NotificationService {
         channelDescription: adhanVoiceId != null ? 'إشعار دخول وقت الصلاة بصوت الأذان' : 'تنبيه قبل دخول وقت الصلاة',
         importance: Importance.high,
         priority: Priority.high,
-        sound: adhanVoiceId != null ? RawResourceAndroidNotificationSound('azan_$adhanVoiceId') : null,
+        // لا نطلب ملفًا محليًا غير موجود داخل APK؛ نستخدم صوت الإشعار الافتراضي
+        // إلى أن تُضاف ملفات أذان مرخّصة إلى android/app/src/main/res/raw.
+        sound: null,
         playSound: true,
         audioAttributesUsage: AudioAttributesUsage.alarm,
       );

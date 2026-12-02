@@ -8,6 +8,7 @@ import 'core/theme/app_theme.dart';
 import 'core/router/app_router.dart';
 import 'features/dua_walidi/dua_counter_service.dart';
 import 'features/home/opening_dua_audio_service.dart';
+import 'features/notifications/notification_service.dart';
 import 'features/quran/services/quran_api_service.dart';
 import 'features/recitations/services/recitations_api_service.dart';
 import 'features/settings/settings_service.dart';
@@ -92,6 +93,15 @@ Future<void> main() async {
     await OpeningDuaAudioService.init();
 
     runApp(const ProviderScope(child: ZadAlakhiraApp()));
+
+    // تجديد مواعيد الأذان للأيام القادمة عند فتح التطبيق، إذا كانت
+    // أذونات الموقع والإشعارات ممنوحة مسبقًا.
+    unawaited(
+      NotificationService.refreshIfAlreadyAllowed(
+        adhanVoiceId: SettingsService.getAdhanVoiceId(),
+        reminderMinutes: SettingsService.getReminderMinutes(),
+      ),
+    );
   }, (error, stack) {
     // لو صار خطأ قبل حتى ما يفتح أي شاشة (مثلاً أثناء تهيئة Hive)، نعرضه بالتفصيل.
     runApp(_errorScreen('حدث خطأ عند بدء التشغيل:', error.toString(), stack));

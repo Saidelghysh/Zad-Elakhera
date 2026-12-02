@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
@@ -77,35 +78,62 @@ class _LiveRadioScreenState extends State<LiveRadioScreen> {
 
     try {
       _streamUrl ??= await _findStreamUrl();
-      await _player.setUrl(_streamUrl!);
-      await _player.play();
-      if (mounted) {
-        setState(() {
-          _isLive = true;
-          _connecting = false;
-        });
-      }
+      await _startStream(_streamUrl!);
     } catch (_) {
       try {
         _streamUrl = _fallbackStream;
-        await _player.setUrl(_fallbackStream);
-        await _player.play();
-        if (mounted) {
-          setState(() {
-            _isLive = true;
-            _connecting = false;
-            _error = null;
-          });
-        }
+        await _startStream(_fallbackStream, isFallback: true);
       } catch (_) {
         if (mounted) {
           setState(() {
             _connecting = false;
             _isLive = false;
-            _error = 'تعذّر تشغيل البث الآن. جرّب مرة أخرى بعد قليل.';
+            _error = 'تعذّر الاتصال بمصدر البث. تحقق من الإنترنت ثم حاول مرة أخرى.';
           });
         }
       }
+    }
+  }
+
+  /// يبدأ البث دون انتظار انتهاء AudioPlayer.play().
+  /// في البث الحي قد لا تنتهي Future الخاصة بالتشغيل إلا عند إيقاف المستخدم،
+  /// ولذلك كان await يجعل الواجهة عالقة في حالة "جارٍ الاتصال".
+  Future<void> _startStream(String url, {bool isFallback = false}) async {
+    await _player.setUrl(url);
+    if (!mounted) return;
+
+    setState(() {
+      _connecting = false;
+      _isLive = true;
+      _error = null;
+    });
+
+    unawaited(
+      _player.play().catchError((Object error) async {
+        await _handlePlaybackError(error, isFallback: isFallback);
+      }),
+    );
+  }
+
+  Future<void> _handlePlaybackError(Object error, {required bool isFallback}) async {
+    if (!mounted) return;
+
+    if (!isFallback && _streamUrl != _fallbackStream) {
+      _streamUrl = _fallbackStream;
+      try {
+        await _startStream(_fallbackStream, isFallback: true);
+        return;
+      } catch (_) {
+        // نعرض رسالة واضحة إذا فشل المصدر الاحتياطي أيضًا.
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLive = false;
+        _connecting = false;
+        _error = 'انقطع البث أو لم يستجب المصدر. اضغط تشغيل للمحاولة مرة أخرى.';
+      });
     }
   }
 

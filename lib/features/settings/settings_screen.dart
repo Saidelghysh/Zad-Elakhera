@@ -7,7 +7,6 @@ import '../dua_walidi/dua_counter_service.dart';
 import '../notifications/adhan_voice_model.dart';
 import '../notifications/notification_service.dart';
 import '../prayer_times/services/location_service.dart';
-import '../prayer_times/services/prayer_times_service.dart';
 import '../tasbeeh/tasbeeh_service.dart';
 import 'settings_service.dart';
 
@@ -87,9 +86,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
     try {
       final location = await LocationService.getCurrentLocation();
-      final times = PrayerTimesCalculationService.calculate(location);
-      final result = await NotificationService.scheduleForToday(
-        times,
+      final result = await NotificationService.scheduleForUpcomingDays(
+        location,
         reminderMinutes: _reminderMinutes,
         adhanVoiceId: _adhanVoiceId,
       );
@@ -108,7 +106,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('تم جدولة ${result.scheduledCount} إشعار لليوم بنجاح ✅')),
+          SnackBar(content: Text('تم جدولة ${result.scheduledCount} تنبيهًا للأيام القادمة بنجاح ✅')),
         );
       }
     } catch (e) {
