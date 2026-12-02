@@ -109,15 +109,32 @@ class _LiveRadioScreenState extends State<LiveRadioScreen> {
     });
 
     unawaited(
-      _player.play().catchError((Object error) {
-        if (!mounted) return;
-        setState(() {
-          _isLive = false;
-          _connecting = false;
-          _error = 'انقطع البث. اضغط تشغيل لإعادة الاتصال.';
-        });
+      _player.play().catchError((Object error) async {
+        await _handlePlaybackError(error, isFallback: isFallback);
       }),
     );
+  }
+
+  Future<void> _handlePlaybackError(Object error, {required bool isFallback}) async {
+    if (!mounted) return;
+
+    if (!isFallback && _streamUrl != _fallbackStream) {
+      _streamUrl = _fallbackStream;
+      try {
+        await _startStream(_fallbackStream, isFallback: true);
+        return;
+      } catch (_) {
+        // نعرض رسالة واضحة إذا فشل المصدر الاحتياطي أيضًا.
+      }
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLive = false;
+        _connecting = false;
+        _error = 'انقطع البث أو لم يستجب المصدر. اضغط تشغيل للمحاولة مرة أخرى.';
+      });
+    }
   }
 
   @override
