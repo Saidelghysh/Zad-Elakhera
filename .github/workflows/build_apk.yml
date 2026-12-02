@@ -62,6 +62,33 @@ jobs:
           p.write_text(s)
           PY
 
+      - name: Configure notification receivers
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('android/app/src/main/AndroidManifest.xml')
+          s = p.read_text()
+          receivers = '''
+              <receiver
+                  android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+                  android:exported="false" />
+              <receiver
+                  android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+                  android:enabled="true"
+                  android:exported="false">
+                  <intent-filter>
+                      <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                      <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                      <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                      <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+                  </intent-filter>
+              </receiver>
+          '''
+          if 'ScheduledNotificationBootReceiver' not in s:
+              s = s.replace('</application>', receivers + '\\n    </application>')
+          p.write_text(s)
+          PY
+
       - name: Enable notification desugaring
         run: |
           python3 - <<'PY'
