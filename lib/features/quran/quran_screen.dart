@@ -127,41 +127,45 @@ class _QuranScreenState extends State<QuranScreen> {
                     itemCount: filtered.length + (lastReadSurah != null && _query.isEmpty ? 1 : 0),
                     separatorBuilder: (_, __) => const SizedBox(height: 8),
                     itemBuilder: (context, i) {
-                      if (lastReadSurah != null && _query.isEmpty) {
-                        if (i == 0) {
-                          return InkWell(
-                            borderRadius: BorderRadius.circular(16),
-                            onTap: () => context.push('/quran/mushaf', extra: getPageNumber(lastReadSurah.number, lastRead.$2)),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-                              decoration: BoxDecoration(
-                                color: AppColors.navyCardAlt,
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(color: AppColors.gold, width: 0.9),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(Icons.auto_stories_rounded, color: AppColors.gold, size: 22),
-                                  const SizedBox(width: 12),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text('متابعة القراءة', style: AppTextStyles.h3),
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          '${lastReadSurah.name} — آية ${lastRead.$2}',
-                                          style: AppTextStyles.caption,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(Icons.chevron_left_rounded, color: AppColors.gold),
-                                ],
-                              ),
+                      final resumeSurah = lastReadSurah;
+                      final resumePosition = lastRead;
+                      if (resumeSurah != null && resumePosition != null && _query.isEmpty && i == 0) {
+                        final resumeAyah = resumePosition.$2;
+                        return InkWell(
+                          borderRadius: BorderRadius.circular(16),
+                          onTap: () => context.push(
+                            '/quran/mushaf',
+                            extra: getPageNumber(resumeSurah.number, resumeAyah),
+                          ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                            decoration: BoxDecoration(
+                              color: AppColors.navyCardAlt,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(color: AppColors.gold, width: 0.9),
                             ),
-                          );
-                        }
+                            child: Row(
+                              children: [
+                                const Icon(Icons.auto_stories_rounded, color: AppColors.gold, size: 22),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('متابعة القراءة', style: AppTextStyles.h3),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '${resumeSurah.name} — آية $resumeAyah',
+                                        style: AppTextStyles.caption,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const Icon(Icons.chevron_left_rounded, color: AppColors.gold),
+                              ],
+                            ),
+                          ),
+                        );
                       }
                       final adjustedIndex = (lastReadSurah != null && _query.isEmpty) ? i - 1 : i;
                       final s = filtered[adjustedIndex];
