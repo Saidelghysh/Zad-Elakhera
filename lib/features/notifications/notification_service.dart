@@ -1,6 +1,7 @@
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 import 'package:timezone/data/latest_all.dart' as tz_data;
+import 'package:geolocator/geolocator.dart';
 import '../prayer_times/models/prayer_time_model.dart';
 import '../prayer_times/services/location_service.dart';
 import '../prayer_times/services/prayer_times_service.dart';
@@ -143,6 +144,36 @@ class NotificationService {
       permissionGranted: true,
       lastError: error ?? note,
     );
+  }
+
+  /// يجدد التنبيهات عند فتح التطبيق، لكن فقط إذا كانت الأذونات ممنوحة
+  /// مسبقًا؛ لا يعرض نوافذ طلب أذونات مفاجئة أثناء شاشة البداية.
+  static Future<void> refreshIfAlreadyAllowed({
+    required String adhanVoiceId,
+    required int reminderMinutes,
+  }) async {
+    try {
+      if (!await init()) return;
+      final androidPlugin =
+          _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      if (await androidPlugin?.areNotificationsEnabled() != true) return;
+
+      final locationPermission = await Geolocator.checkPermission();
+      if (locationPermission != LocationPermission.whileInUse &&
+          locationPermission != LocationPermission.always) {
+        return;
+      }
+      if (!await Geolocator.isLocationServiceEnabled()) return;
+
+      final location = await LocationService.getCurrentLocation();
+      await scheduleForUpcomingDays(
+        location,
+        reminderMinutes: reminderMinutes,
+        adhanVoiceId: adhanVoiceId,
+      );
+    } catch (_) {
+      // تحديث التنبيهات ميزة خلفية؛ لا نمنع فتح التطبيق عند تعذرها.
+    }
   }
 
   /// يجدول إشعارات اليوم الحالي، ويعيد نتيجة حقيقية (كم إشعار انجدول فعلًا).
